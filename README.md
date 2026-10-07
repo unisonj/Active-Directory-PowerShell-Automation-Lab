@@ -1,4 +1,4 @@
-Enterprise Cloud Infrastructure & IAM Automation
+Active Directory & PowerShell Automation Lab
 
 Phase 1: Active Directory Provisioning & Scripted Deployment
 
