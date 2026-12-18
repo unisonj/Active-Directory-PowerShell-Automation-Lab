@@ -1,54 +1,42 @@
 # Active Directory & PowerShell Automation Lab
 
-## Phase 1: Active Directory Provisioning & Scripted Deployment
+I spun up a Windows Server 2022 VM in Azure, promoted it to a root Domain Controller, and wrote a PowerShell script to bulk-create 100 Active Directory user accounts instead of adding them by hand.
 
-### Objective
+## Stack
 
-To design, provision, and configure a cloud-based Windows Server environment, establishing a root domain architecture and automating the bulk creation of employee identities. This phase focuses on transitioning manual system administration tasks into an automated, scalable workflow.
-
-### Tech Stack & Tools
-
-- **Cloud Platform:** Microsoft Azure (IaaS)
+- **Cloud:** Microsoft Azure (Central US)
 - **OS:** Windows Server 2022 Datacenter
 - **Services:** Active Directory Domain Services (AD DS), DNS
 - **Scripting:** PowerShell ISE
 
----
+## Setup Steps
 
-## Architecture & Deployment Steps
+### 1. Azure VM (`DC1`)
 
-### 1. Cloud Infrastructure Provisioning
+I deployed a Windows Server 2022 VM named `DC1` in Azure Central US. My subscription hit a vCPU quota limit on the default Intel sizes, so I switched to an AMD `Standard_B2als_v2` instance, enabled RDP for remote access, and configured the network profile for internal lab traffic.
 
-- Deployed a Windows Server 2022 virtual machine (`DC1`) within the Azure Central US region.
-- Navigated Azure compute quota constraints by identifying and allocating an AMD-based `Standard_B2als_v2` instance to successfully meet the minimum hardware requirements for a domain controller.
-- Secured remote access via RDP and configured network profiles for internal lab communication.
+![Azure VM DC1 deployment](docs/screenshots/01-azure-vm-dc1.png)
 
-<img width="950" alt="SCR-20260717-levo" src="https://github.com/user-attachments/assets/0627a9d6-98fa-4bdf-b7d2-78fbd2246e6" />
+### 2. Promoting `DC1` to Domain Controller
 
-### 2. Domain Controller Promotion
+I installed the Active Directory Domain Services (AD DS) role, promoted `DC1` to a root Domain Controller for a new forest (`adlab.local`), set the DSRM recovery password, and verified local DNS delegation.
 
-- Installed the Active Directory Domain Services (AD DS) server role.
-- Promoted the standalone server to a root Domain Controller, establishing a new enterprise forest structure (`adlab.local`).
-- Configured Directory Services Restore Mode (DSRM) credentials for disaster recovery and validated local DNS delegation.
+![AD DS forest promotion](docs/screenshots/02-ad-ds-promotion.png)
 
-<img width="800" alt="SCR-20260717-lizq" src="https://github.com/user-attachments/assets/016938f6-abca-453f-847e-827ccabdb0cf" />
+### 3. Bulk User Creation with PowerShell
 
-### 3. PowerShell Automation (Identity Management)
+I wrote a PowerShell script in PowerShell ISE to create a `Lab_Employees` Organizational Unit and populate it with 100 user accounts by combining arrays of 15 first names and 15 last names. The script sets each user's samAccountName (like `jsmith1`), UPN, and default password automatically.
 
-- Engineered a custom PowerShell script to automate the creation of a new Organizational Unit (`Lab_Employees`).
-- Generated 100 unique employee identities by programmatically parsing arrays of standardized first and last names.
-- Automated the assignment of standard naming conventions (e.g., `jsmith1`), user principal names (UPNs), and default secure passwords.
-- Eliminated the need for manual data entry, transforming a highly repetitive administrative task into a fast, single-click deployment.
+![PowerShell bulk user script](docs/screenshots/03-powershell-bulk-users.png)
 
-<img width="800" alt="SCR-20260717-nuru" src="https://github.com/user-attachments/assets/6989319d-e0cb-453f-847d-bdc189c6ad01" />
+### Duplicate Name Collisions ("The Birthday Paradox")
 
----
+With 100 users drawn from 15 first names and 15 last names (225 combinations), collisions were guaranteed. Whenever the script generated a Display Name that already existed (e.g., two `Joseph Anderson`s), AD threw:
 
-## Challenges & Troubleshooting: "The Birthday Paradox"
+`An attempt was made to add an object to the directory with a name that is already in use.`
 
-- **The Problem:** During the execution of the bulk-user script, Active Directory threw a failure error: `"An attempt was made to add an object to the directory with a name that is already in use."` Because the script generated 100 users from a limited pool of 15 first and 15 last names, the statistical probability of creating a duplicate Display Name (e.g., two users named `"Joseph Anderson"`) was mathematically high.
-- **The Solution:** To prevent data collisions from crashing the deployment, the PowerShell script was designed with robust `try/catch` error handling. When Active Directory structurally rejected the duplicate name, the script gracefully caught the exception, logged the failure in red to the console, and immediately proceeded to the next loop. This ensured continuous execution of the automation process without manual intervention.
+I wrapped the `New-ADUser` call in a `try/catch` block so duplicates print a red warning to the console and the loop keeps going instead of crashing partway through.
 
-## The Final Result
+### Result
 
-<img width="800" alt="SCR-20260717-nvfj" src="https://github.com/user-attachments/assets/1a835774-b089-4ba7-8882-2663ee6ad865" />
+![Active Directory Users and Computers showing Lab_Employees](docs/screenshots/04-ad-users-result.png)
